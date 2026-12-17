@@ -12,26 +12,23 @@
      categoria   'oro' | 'plata' | 'acero' | 'rodio'
      tipo        'manilla' | 'anillo' | 'combo'
      precio      número en pesos colombianos, o null = "a consultar"
-     agotado     (opcional) true = se muestra "Agotado". Para que vuelva a estar
-                 disponible, borra "agotado: true," de esa pieza.
+     agotado     (opcional) true = la pieza NO aparece en la página (queda
+                 guardada aquí). Para que vuelva, borra "agotado: true," de esa pieza.
      imagen      ruta de la foto (vertical 3:4 recomendada)
      alt         descripción de la foto (accesibilidad y Google)
+     descripcion (opcional) párrafo que se muestra en la ficha y en la vista rápida
      detalle     especificación; cada frase separada por punto se
                  muestra como una línea en la ficha de la pieza
+     colores     (opcional) la misma pieza en varios colores de hilo. El primero es
+                 el que se ve en los carruseles; en la ficha y en la vista rápida el
+                 cliente elige el color y cambian la foto y el mensaje de WhatsApp.
+                 Cada color: { nombre, tono (color del botón), imagen, alt }
    ============================================================ */
 
 const WHATSAPP = '573042177260';
 
+// El orden de esta lista es el orden en toda la página: Plata, Oro, Acero, Rodio.
 const CATEGORIAS = [
-  {
-    id: 'oro',
-    nombre: 'Oro 18 kilates',
-    material: 'Oro 18k',
-    lema: 'La línea más noble de la casa',
-    descripcion: 'Oro nacional de 18 kilates —75 % oro puro— en balines lisos y diamantados, ' +
-                 'tejidos a mano sobre hilo. Una pieza para llevar toda la vida.',
-    portada: 'assets/img/catalogo/el-brillo-que-reflejas.jpg'
-  },
   {
     id: 'plata',
     nombre: 'Plata Ley 925',
@@ -61,6 +58,15 @@ const CATEGORIAS = [
         portada: 'assets/img/catalogo/anillo-san-benito.jpg'
       }
     ]
+  },
+  {
+    id: 'oro',
+    nombre: 'Oro 18 kilates',
+    material: 'Oro 18k',
+    lema: 'La línea más noble de la casa',
+    descripcion: 'Oro nacional de 18 kilates —75 % oro puro— en balines lisos y diamantados, ' +
+                 'tejidos a mano sobre hilo. Una pieza para llevar toda la vida.',
+    portada: 'assets/img/catalogo/el-brillo-que-reflejas.jpg'
   },
   {
     id: 'acero',
@@ -137,6 +143,18 @@ const PRODUCTOS = [
     detalle: 'Balinería y dije en plata 925. 32 balines #4 diamantados. 2 balines #4 lisos.'
   },
   {
+    id: 38, categoria: 'plata', tipo: 'manilla',
+    nombre: 'Doble carril',
+    precio: 117000,
+    imagen: 'assets/img/catalogo/doble-carril.jpg',
+    alt: 'Manilla de hilo negro tejido a mano con dos hileras de balines de plata 925 diamantados',
+    descripcion: 'Dos hileras de plata 925 avanzan juntas sobre hilo negro tejido a mano. ' +
+                 'Treinta balines diamantados atrapan la luz desde cualquier ángulo, y dos balines ' +
+                 'lisos cierran el diseño con equilibrio. Es una pieza con presencia, para quien ' +
+                 'no pasa desapercibido.',
+    detalle: 'Balinería en plata 925. 30 balines #4 diamantados. 2 balines #5 lisos.'
+  },
+  {
     id: 24, categoria: 'plata', tipo: 'manilla',
     nombre: 'San Benito tres carriles',
     precio: 152900,
@@ -197,8 +215,16 @@ const PRODUCTOS = [
     nombre: 'La Inigualable',
     precio: 65000,
     imagen: 'assets/img/catalogo/la-inigualable.jpg',
-    alt: 'Manilla con balines de plata 925 diamantados, disponible en hilo beige, verde y rojo',
-    detalle: 'Balinería en plata ley 925. 6 balines #5 diamantados. 2 balines #4 lisos.'
+    alt: 'Manilla tejida en hilo beige con balines de plata 925 diamantados',
+    detalle: 'Balinería en plata ley 925. 6 balines #5 diamantados. 2 balines #4 lisos.',
+    colores: [
+      { nombre: 'Beige', tono: '#C9A47E', imagen: 'assets/img/catalogo/la-inigualable.jpg',
+        alt: 'Manilla tejida en hilo beige con balines de plata 925 diamantados' },
+      { nombre: 'Verde', tono: '#1E4D33', imagen: 'assets/img/catalogo/la-inigualable-verde.jpg',
+        alt: 'Manilla tejida en hilo verde con balines de plata 925 diamantados' },
+      { nombre: 'Rojo', tono: '#B3202C', imagen: 'assets/img/catalogo/la-inigualable-roja.jpg',
+        alt: 'Manilla tejida en hilo rojo con balines de plata 925 diamantados' }
+    ]
   },
   {
     id: 22, categoria: 'plata', tipo: 'manilla',
@@ -330,7 +356,13 @@ const PRODUCTOS = [
     precio: 37500,
     imagen: 'assets/img/catalogo/manilla-trenzada.jpg',
     alt: 'Manilla trenzada en hilo beige y rojo con balines dorados en acero inoxidable',
-    detalle: 'Balinería en acero inoxidable.'
+    detalle: 'Balinería en acero inoxidable.',
+    colores: [
+      { nombre: 'Rojo', tono: '#B3202C', imagen: 'assets/img/catalogo/manilla-trenzada.jpg',
+        alt: 'Manilla trenzada en hilo beige y rojo con balines dorados en acero inoxidable' },
+      { nombre: 'Negro', tono: '#141414', imagen: 'assets/img/catalogo/manilla-trenzada-negra.jpg',
+        alt: 'Manilla trenzada en hilo beige y negro con balines dorados en acero inoxidable' }
+    ]
   },
   {
     id: 15, categoria: 'acero', tipo: 'combo',

@@ -80,20 +80,24 @@
     return null;
   }
 
+  // Las piezas marcadas "agotado: true" no se muestran en ninguna parte de la página
+  // (siguen guardadas en catalogo.js para cuando vuelvan).
   function producto(id) {
-    for (var i = 0; i < PRODUCTOS.length; i++) if (PRODUCTOS[i].id === id) return PRODUCTOS[i];
+    for (var i = 0; i < PRODUCTOS.length; i++) {
+      if (PRODUCTOS[i].id === id) return PRODUCTOS[i].agotado ? null : PRODUCTOS[i];
+    }
     return null;
   }
 
   // Piezas de una colección (y opcionalmente de una línea).
-  // Orden: piezas disponibles, luego combos y al final las agotadas.
-  function puesto(p) { return p.agotado ? 2 : (p.tipo === 'combo' ? 1 : 0); }
+  // Orden: piezas disponibles y luego combos, respetando el orden de catalogo.js.
+  function puesto(p) { return p.tipo === 'combo' ? 1 : 0; }
 
   function piezasDe(cat, lin) {
     return PRODUCTOS
       .map(function (p, i) { return { p: p, i: i }; })
       .filter(function (x) {
-        return x.p.categoria === cat.id && (!lin || lin.tipos.indexOf(x.p.tipo) > -1);
+        return !x.p.agotado && x.p.categoria === cat.id && (!lin || lin.tipos.indexOf(x.p.tipo) > -1);
       })
       .sort(function (a, b) {
         return puesto(a.p) - puesto(b.p) || a.i - b.i;
@@ -399,14 +403,14 @@
   /* ---------------- Vistas de "La marca" (enlazadas desde el pie y el menú) ---------------- */
 
   var MATERIALES = [
-    ['oro', 'Oro 18 kilates',
-     'Dieciocho partes de oro puro sobre veinticuatro: el 75 % de cada balín es oro. Es el ' +
-     'estándar de la alta joyería por su color cálido, su peso noble y un valor que permanece ' +
-     'con los años.'],
     ['plata', 'Plata Ley 925',
      'El 92,5 % es plata pura; el 7,5 % restante es la aleación que le da firmeza. Es la plata ' +
      'de la joyería fina: brillo frío y elegante, ideal para todos los días. Si con el tiempo ' +
      'se opaca, un paño de pulir le devuelve su luz.'],
+    ['oro', 'Oro 18 kilates',
+     'Dieciocho partes de oro puro sobre veinticuatro: el 75 % de cada balín es oro. Es el ' +
+     'estándar de la alta joyería por su color cálido, su peso noble y un valor que permanece ' +
+     'con los años.'],
     ['acero', 'Acero inoxidable',
      'Un metal resistente que no se oxida, pensado para quien quiere una pieza con presencia ' +
      'que lo acompañe a diario sin preocupaciones.'],
@@ -548,19 +552,75 @@
   /* ---------------- Vista: ficha de la pieza ---------------- */
 
   // Enlaces de compra por WhatsApp de una pieza (los usan la ficha y la vista rápida).
-  function enlacesCompra(p) {
+  // Si la pieza tiene varios colores, el mensaje incluye el color elegido.
+  function enlacesCompra(p, color) {
     var etiqueta = materialDe(p) + ' · ' + etiquetaTipo(p);
+    var nombre = '"' + p.nombre + '"' + (color ? ' en hilo ' + color.nombre.toLowerCase() : '');
     return {
       etiqueta: etiqueta,
       pedir: p.agotado
-        ? wa('Hola Joyería Destiny, vi que "' + p.nombre + '" (' + etiqueta + ') está agotada. ' +
+        ? wa('Hola Joyería Destiny, vi que ' + nombre + ' (' + etiqueta + ') está agotada. ' +
              '¿Me avisan cuando vuelva a estar disponible?')
-        : wa('Hola Joyería Destiny, quiero pedir "' + p.nombre + '" (' + etiqueta + ', ' +
+        : wa('Hola Joyería Destiny, quiero pedir ' + nombre + ' (' + etiqueta + ', ' +
              precioTexto(p) + '). ¿Está disponible?'),
       textoPedir: p.agotado ? 'Avisarme cuando vuelva' : 'Pedir por WhatsApp',
-      personalizar: wa('Hola Joyería Destiny, me gusta "' + p.nombre + '" (' + etiqueta +
+      personalizar: wa('Hola Joyería Destiny, me gusta ' + nombre + ' (' + etiqueta +
                        ') y quiero personalizarla. ¿Qué opciones tengo?')
     };
+  }
+
+  /* ---------------- Colores de una misma pieza ----------------
+     Las piezas con "colores" muestran un botón por color. Al elegir uno cambian la foto
+     y los mensajes de WhatsApp de esa ficha o vista rápida; el precio es el mismo. */
+
+  function colorInicial(p) { return p.colores && p.colores.length ? p.colores[0] : null; }
+
+  function selectorColores(p) {
+    if (!p.colores || p.colores.length < 2) return '';
+    return '' +
+      '<div class="colores" role="group" aria-label="Color del hilo">' +
+        '<p class="colores-titulo">Color del hilo: <span data-color-nombre>' + esc(p.colores[0].nombre) + '</span></p>' +
+        '<div class="colores-lista">' +
+          p.colores.map(function (c, i) {
+            return '<button type="button" class="color' + (i === 0 ? ' activo' : '') + '" ' +
+                     'data-color="' + i + '" data-pieza="' + p.id + '" aria-pressed="' + (i === 0) + '">' +
+                     '<span class="color-muestra" style="background:' + esc(c.tono) + '" aria-hidden="true"></span>' +
+                     esc(c.nombre) +
+                   '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+  }
+
+  function descripcionHTML(p, clase) {
+    return p.descripcion ? '<p class="' + clase + '">' + esc(p.descripcion) + '</p>' : '';
+  }
+
+  // Aplica un color dentro de la ficha o de la vista rápida que contiene el botón.
+  function elegirColor(boton) {
+    var p = producto(Number(boton.getAttribute('data-pieza')));
+    if (!p || !p.colores) return;
+    var c = p.colores[Number(boton.getAttribute('data-color'))];
+    if (!c) return;
+    var zona = boton.closest('.vr-contenido') || app;
+    var compra = enlacesCompra(p, c);
+
+    zona.querySelectorAll('[data-color]').forEach(function (b) {
+      var activo = b === boton;
+      b.classList.toggle('activo', activo);
+      b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    });
+    var nombre = zona.querySelector('[data-color-nombre]');
+    if (nombre) nombre.textContent = c.nombre;
+    zona.querySelectorAll('[data-foto-pieza] img').forEach(function (img) {
+      if (img.getAttribute('src') === c.imagen) return;
+      var marco = img.closest('.marco-foto');
+      if (marco) marco.classList.remove('sin-foto');
+      img.src = c.imagen;
+      img.alt = c.alt || p.alt;
+    });
+    zona.querySelectorAll('[data-pedir]').forEach(function (a) { a.href = compra.pedir; });
+    zona.querySelectorAll('[data-personalizar]').forEach(function (a) { a.href = compra.personalizar; });
   }
 
   /* ---------------- Vista rápida ----------------
@@ -573,11 +633,11 @@
   var vrOrigen = null;   // tarjeta que abrió la vista, para devolverle el foco al cerrar
 
   function contenidoVistaRapida(p) {
-    var compra = enlacesCompra(p);
+    var compra = enlacesCompra(p, colorInicial(p));
     var detalle = String(p.detalle || '').split('.')
       .map(function (s) { return s.trim(); }).filter(Boolean);
     return '' +
-      '<div class="vr-foto' + (p.agotado ? ' agotada' : '') + '">' +
+      '<div class="vr-foto' + (p.agotado ? ' agotada' : '') + '" data-foto-pieza>' +
         marcoFoto(p.imagen, p.alt, 'vr-marco', 'eager') +
         (p.agotado ? '<span class="sello sello-agotado">Agotado</span>'
                    : (p.tipo === 'combo' ? '<span class="sello">Combo · 2 piezas</span>' : '')) +
@@ -588,12 +648,14 @@
         precioHTML(p, 'vr-precio') +
         (p.agotado ? '<p class="pieza-agotada">Agotado por ahora. Escríbenos y te avisamos apenas ' +
                      'vuelva, o la tejemos a tu medida.</p>' : '') +
+        selectorColores(p) +
         '<div class="vr-acciones">' +
-          '<a class="btn-oro" href="' + compra.pedir + '" target="_blank" rel="noopener">' +
+          '<a class="btn-oro" data-pedir href="' + compra.pedir + '" target="_blank" rel="noopener">' +
             icono('i-wa') + compra.textoPedir + '</a>' +
-          '<a class="btn-linea" href="' + compra.personalizar + '" target="_blank" rel="noopener">' +
+          '<a class="btn-linea" data-personalizar href="' + compra.personalizar + '" target="_blank" rel="noopener">' +
             'Personalizar esta pieza</a>' +
         '</div>' +
+        descripcionHTML(p, 'vr-descripcion') +
         '<ul class="vr-detalle">' + detalle.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
         '<div class="vr-pie">' +
           '<button type="button" class="vr-volver" data-cerrar-vr>' + icono('i-atras') + 'Seguir viendo</button>' +
@@ -648,13 +710,13 @@
     }
     hermanas = hermanas.slice(0, 8);
 
-    var compra = enlacesCompra(p);
+    var compra = enlacesCompra(p, colorInicial(p));
     var etiqueta = compra.etiqueta, pedir = compra.pedir, textoPedir = compra.textoPedir,
         personalizar = compra.personalizar;
 
     return '' +
       '<article class="pieza">' +
-        '<div class="pieza-galeria">' +
+        '<div class="pieza-galeria" data-foto-pieza>' +
           '<button type="button" class="pieza-lupa' + (p.agotado ? ' agotada' : '') + '" aria-label="Acercar la foto" data-lupa>' +
             marcoFoto(p.imagen, p.alt, 'pieza-foto', 'eager') +
             (p.agotado ? '<span class="sello sello-agotado">Agotado</span>' : '') +
@@ -673,12 +735,16 @@
           (p.agotado ? '<p class="pieza-agotada">Agotado por ahora. Escríbenos y te avisamos ' +
                        'apenas vuelva, o la tejemos a tu medida.</p>' : '') +
 
+          selectorColores(p) +
+
           '<div class="pieza-acciones" id="piezaAcciones">' +
-            '<a class="btn-oro" href="' + pedir + '" target="_blank" rel="noopener">' +
+            '<a class="btn-oro" data-pedir href="' + pedir + '" target="_blank" rel="noopener">' +
               icono('i-wa') + textoPedir + '</a>' +
-            '<a class="btn-linea" href="' + personalizar + '" target="_blank" rel="noopener">' +
+            '<a class="btn-linea" data-personalizar href="' + personalizar + '" target="_blank" rel="noopener">' +
               'Personalizar esta pieza</a>' +
           '</div>' +
+
+          descripcionHTML(p, 'pieza-descripcion') +
 
           '<section class="pieza-detalle">' +
             '<h2 class="pieza-subtitulo">Detalle de la pieza</h2>' +
@@ -718,7 +784,7 @@
           (p.agotado ? '<span class="barra-compra-precio">Agotado</span>'
                      : (hayPrecio(p.precio) ? '<span class="barra-compra-precio">' + pesos(p.precio) + ' COP</span>' : '')) +
         '</div>' +
-        '<a class="btn-oro btn-oro-compacto" href="' + pedir + '" target="_blank" rel="noopener" tabindex="-1">' +
+        '<a class="btn-oro btn-oro-compacto" data-pedir href="' + pedir + '" target="_blank" rel="noopener" tabindex="-1">' +
           icono('i-wa') + (p.agotado ? 'Avisarme' : 'Pedir') + '</a>' +
       '</div>';
   }
@@ -979,6 +1045,10 @@
       if (pr && abrirVistaRapida(pr, tarjetaVR)) { ev.preventDefault(); return; }
     }
     if (ev.target.closest('[data-cerrar-vr]')) { ev.preventDefault(); cerrarVistaRapida(); return; }
+
+    // Colores de una pieza (ficha y vista rápida).
+    var color = ev.target.closest('[data-color]');
+    if (color) { elegirColor(color); return; }
 
     // Chips de material: bajan a la estantería correspondiente.
     var chip = ev.target.closest('[data-chip]');
